@@ -11,23 +11,17 @@ guides.json             one entry per episode (generated)
 .nojekyll               tells GitHub Pages to serve the files as they are
 ```
 
-All links are relative, so the site works at `https://uncodedev.github.io/` and at `https://<username>.github.io/uncodedev-guides/`.
+**Live:** https://uncodedev-org.github.io/ (episode pages: `https://uncodedev-org.github.io/epNN/`, e.g. https://uncodedev-org.github.io/ep02/).
+Repo: https://github.com/uncodedev-org/uncodedev-org.github.io (public, GitHub Pages from `main` / root). All links are relative.
 
-## Put it online (once)
+## Pushing from this PC
 
-1. **Pick the account.** Best: a free GitHub **organization named `uncodedev`** (GitHub → your profile picture → *Your organizations* → *New organization* → *Free*). Then the site is `https://uncodedev.github.io/`. With a personal account instead, the site is `https://<username>.github.io/uncodedev-guides/`.
-2. **Create the repository** (it must be **public** for free GitHub Pages):
-   - organization route: name it exactly `uncodedev.github.io`
-   - personal-account route: name it `uncodedev-guides`
-   Leave "Add a README" and ".gitignore" unchecked (this folder already has its own).
-3. **Push this folder** (from `D:\my-works\video-lab\uncodedev-guides`):
-   ```text
-   git remote add origin https://github.com/<account>/<repository>.git
-   git branch -M main
-   git push -u origin main
-   ```
-4. **Turn on Pages:** repository → *Settings* → *Pages* → *Build and deployment* → *Source: Deploy from a branch* → branch `main`, folder `/ (root)` → *Save*. After about a minute the site is live at the address from step 1.
-5. **Tell the studio the URL** (the per-episode link for video descriptions is `<site>/ep02/`, e.g. `https://uncodedev.github.io/ep02/`).
+- This folder pushes as the personal account `AsiriZenith`: the remote URL carries the username
+  (`https://AsiriZenith@github.com/uncodedev-org/uncodedev-org.github.io.git`) and commits use
+  `AsiriZenith@users.noreply.github.com` (set only in this folder's git config, so no work email in a public repo).
+- If a push fails with 403: check `AsiriZenith` still has access to the repo, and that the org's OAuth app policy
+  (org Settings → Third-party access) is not blocking Git Credential Manager. Then clear the saved login and push again:
+  `"protocol=https`nhost=github.com`nusername=AsiriZenith`n" | git credential reject`
 
 ## Add the next episode's guide
 
