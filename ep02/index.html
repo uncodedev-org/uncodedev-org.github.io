@@ -1,0 +1,540 @@
+<!doctype html>
+<html lang="en-US">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Consistent Hashing · UncodeDev guide</title>
+<meta name="description" content="Consistent hashing explained with one picture, a clock: six users, three servers, numbers you can check by hand.">
+<meta name="theme-color" content="#070b10">
+<link rel="icon" href="../assets/mark.png" type="image/png">
+<link rel="stylesheet" href="../assets/fonts.css">
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body class="guide">
+<header class="top"><a class="brand" href="../"><img src="../assets/mark.png" alt="" width="44" height="44"><span><b>Uncode</b><i>Dev</i></span></a><span class="tag">Free study guides</span></header>
+<main><p class="crumb"><a href="../">← All guides</a></p>
+<div class="bar"><p class="eyebrow">Episode 02 · System Design · Interview Prep</p><a class="btn" href="consistent-hashing-guide.pdf" download>Download PDF</a></div>
+<article class="paper">
+<h1>Consistent Hashing for Beginners</h1>
+<p><em>UncodeDev · Episode 02 companion notes · The systems behind the code</em></p>
+<p>You do not need any system design background for this. If you have written some code and used a website, you are ready. We will use one simple picture the whole way: <strong>a clock</strong>.</p>
+<hr>
+<h2>1. The setup: a website with three caches</h2>
+<p>A <strong>cache</strong> is a small, fast store that keeps answers we already computed, so we do not have to ask the slow database again.</p>
+<p>Our website is popular, so one cache is not enough. We have <strong>three cache servers</strong>: <strong>A</strong>, <strong>B</strong> and <strong>C</strong>.</p>
+<p>Every saved item has a <strong>key</strong>, a name we look it up by. In this guide the keys are simply users: <strong>Alice, Bob, Chen, Dina, Eli, Farah</strong>.</p>
+<p>The question this whole topic answers is:</p>
+<blockquote>
+<p><strong>When a request for &quot;Bob&quot; arrives, which cache server should we ask?</strong></p>
+</blockquote>
+<p>We need a rule that:</p>
+<ol>
+<li>always sends the same user to the same server (otherwise we never find what we saved), and</li>
+<li>keeps working when we <strong>add</strong> or <strong>remove</strong> a server.</li>
+</ol>
+<hr>
+<h2>2. Turning a name into a number (hashing)</h2>
+<p>A <strong>hash function</strong> takes any text and turns it into a number. The same text always gives the same number. You do not need to know how it works inside; just think of it as a machine:</p>
+<pre><code>&quot;Alice&quot;  <svg class="arr" viewBox="0 0 24 24" role="img" aria-label="to"><path d="M3.5 12h16M13.5 5.5 20 12l-6.500 6.500" fill="none" stroke="currentColor" stroke-width="2.300" stroke-linecap="round" stroke-linejoin="round"/></svg>  hash  <svg class="arr" viewBox="0 0 24 24" role="img" aria-label="to"><path d="M3.5 12h16M13.5 5.5 20 12l-6.500 6.500" fill="none" stroke="currentColor" stroke-width="2.300" stroke-linecap="round" stroke-linejoin="round"/></svg>  1
+&quot;Bob&quot;    <svg class="arr" viewBox="0 0 24 24" role="img" aria-label="to"><path d="M3.5 12h16M13.5 5.5 20 12l-6.500 6.500" fill="none" stroke="currentColor" stroke-width="2.300" stroke-linecap="round" stroke-linejoin="round"/></svg>  hash  <svg class="arr" viewBox="0 0 24 24" role="img" aria-label="to"><path d="M3.5 12h16M13.5 5.5 20 12l-6.500 6.500" fill="none" stroke="currentColor" stroke-width="2.300" stroke-linecap="round" stroke-linejoin="round"/></svg>  3
+&quot;Chen&quot;   <svg class="arr" viewBox="0 0 24 24" role="img" aria-label="to"><path d="M3.5 12h16M13.5 5.5 20 12l-6.500 6.500" fill="none" stroke="currentColor" stroke-width="2.300" stroke-linecap="round" stroke-linejoin="round"/></svg>  hash  <svg class="arr" viewBox="0 0 24 24" role="img" aria-label="to"><path d="M3.5 12h16M13.5 5.5 20 12l-6.500 6.500" fill="none" stroke="currentColor" stroke-width="2.300" stroke-linecap="round" stroke-linejoin="round"/></svg>  5
+&quot;Dina&quot;   <svg class="arr" viewBox="0 0 24 24" role="img" aria-label="to"><path d="M3.5 12h16M13.5 5.5 20 12l-6.500 6.500" fill="none" stroke="currentColor" stroke-width="2.300" stroke-linecap="round" stroke-linejoin="round"/></svg>  hash  <svg class="arr" viewBox="0 0 24 24" role="img" aria-label="to"><path d="M3.5 12h16M13.5 5.5 20 12l-6.500 6.500" fill="none" stroke="currentColor" stroke-width="2.300" stroke-linecap="round" stroke-linejoin="round"/></svg>  8
+&quot;Farah&quot;  <svg class="arr" viewBox="0 0 24 24" role="img" aria-label="to"><path d="M3.5 12h16M13.5 5.5 20 12l-6.500 6.500" fill="none" stroke="currentColor" stroke-width="2.300" stroke-linecap="round" stroke-linejoin="round"/></svg>  hash  <svg class="arr" viewBox="0 0 24 24" role="img" aria-label="to"><path d="M3.5 12h16M13.5 5.5 20 12l-6.500 6.500" fill="none" stroke="currentColor" stroke-width="2.300" stroke-linecap="round" stroke-linejoin="round"/></svg>  9
+&quot;Eli&quot;    <svg class="arr" viewBox="0 0 24 24" role="img" aria-label="to"><path d="M3.5 12h16M13.5 5.5 20 12l-6.500 6.500" fill="none" stroke="currentColor" stroke-width="2.300" stroke-linecap="round" stroke-linejoin="round"/></svg>  hash  <svg class="arr" viewBox="0 0 24 24" role="img" aria-label="to"><path d="M3.5 12h16M13.5 5.5 20 12l-6.500 6.500" fill="none" stroke="currentColor" stroke-width="2.300" stroke-linecap="round" stroke-linejoin="round"/></svg>  11
+</code></pre>
+<p><em>(Real hash functions give huge numbers. We use 0 to 11, like the hours on a clock, so you can follow along by hand.)</em></p>
+<hr>
+<h2>3. The simple rule, and why it breaks</h2>
+<p>The obvious rule is: <strong>divide the number by the number of servers and keep the remainder.</strong> This is written <code>hash mod N</code>, where N is how many servers we have. With 3 servers the remainder is always 0, 1 or 2, so we call the servers 0 = A, 1 = B, 2 = C.</p>
+<p>Now traffic grows and we <strong>add a fourth server, D</strong>. N becomes 4, so we divide by 4 instead:</p>
+<table>
+<thead>
+<tr>
+<th>User</th>
+<th>Number</th>
+<th>÷ 3, remainder <svg class="arr" viewBox="0 0 24 24" role="img" aria-label="to"><path d="M3.5 12h16M13.5 5.5 20 12l-6.500 6.500" fill="none" stroke="currentColor" stroke-width="2.300" stroke-linecap="round" stroke-linejoin="round"/></svg> server</th>
+<th>÷ 4, remainder <svg class="arr" viewBox="0 0 24 24" role="img" aria-label="to"><path d="M3.5 12h16M13.5 5.5 20 12l-6.500 6.500" fill="none" stroke="currentColor" stroke-width="2.300" stroke-linecap="round" stroke-linejoin="round"/></svg> server</th>
+<th>Moved?</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Alice</td>
+<td>1</td>
+<td>1 <svg class="arr" viewBox="0 0 24 24" role="img" aria-label="to"><path d="M3.5 12h16M13.5 5.5 20 12l-6.500 6.500" fill="none" stroke="currentColor" stroke-width="2.300" stroke-linecap="round" stroke-linejoin="round"/></svg> B</td>
+<td>1 <svg class="arr" viewBox="0 0 24 24" role="img" aria-label="to"><path d="M3.5 12h16M13.5 5.5 20 12l-6.500 6.500" fill="none" stroke="currentColor" stroke-width="2.300" stroke-linecap="round" stroke-linejoin="round"/></svg> B</td>
+<td>no</td>
+</tr>
+<tr>
+<td>Bob</td>
+<td>3</td>
+<td>0 <svg class="arr" viewBox="0 0 24 24" role="img" aria-label="to"><path d="M3.5 12h16M13.5 5.5 20 12l-6.500 6.500" fill="none" stroke="currentColor" stroke-width="2.300" stroke-linecap="round" stroke-linejoin="round"/></svg> A</td>
+<td>3 <svg class="arr" viewBox="0 0 24 24" role="img" aria-label="to"><path d="M3.5 12h16M13.5 5.5 20 12l-6.500 6.500" fill="none" stroke="currentColor" stroke-width="2.300" stroke-linecap="round" stroke-linejoin="round"/></svg> D</td>
+<td><strong>yes</strong></td>
+</tr>
+<tr>
+<td>Chen</td>
+<td>5</td>
+<td>2 <svg class="arr" viewBox="0 0 24 24" role="img" aria-label="to"><path d="M3.5 12h16M13.5 5.5 20 12l-6.500 6.500" fill="none" stroke="currentColor" stroke-width="2.300" stroke-linecap="round" stroke-linejoin="round"/></svg> C</td>
+<td>1 <svg class="arr" viewBox="0 0 24 24" role="img" aria-label="to"><path d="M3.5 12h16M13.5 5.5 20 12l-6.500 6.500" fill="none" stroke="currentColor" stroke-width="2.300" stroke-linecap="round" stroke-linejoin="round"/></svg> B</td>
+<td><strong>yes</strong></td>
+</tr>
+<tr>
+<td>Dina</td>
+<td>8</td>
+<td>2 <svg class="arr" viewBox="0 0 24 24" role="img" aria-label="to"><path d="M3.5 12h16M13.5 5.5 20 12l-6.500 6.500" fill="none" stroke="currentColor" stroke-width="2.300" stroke-linecap="round" stroke-linejoin="round"/></svg> C</td>
+<td>0 <svg class="arr" viewBox="0 0 24 24" role="img" aria-label="to"><path d="M3.5 12h16M13.5 5.5 20 12l-6.500 6.500" fill="none" stroke="currentColor" stroke-width="2.300" stroke-linecap="round" stroke-linejoin="round"/></svg> A</td>
+<td><strong>yes</strong></td>
+</tr>
+<tr>
+<td>Farah</td>
+<td>9</td>
+<td>0 <svg class="arr" viewBox="0 0 24 24" role="img" aria-label="to"><path d="M3.5 12h16M13.5 5.5 20 12l-6.500 6.500" fill="none" stroke="currentColor" stroke-width="2.300" stroke-linecap="round" stroke-linejoin="round"/></svg> A</td>
+<td>1 <svg class="arr" viewBox="0 0 24 24" role="img" aria-label="to"><path d="M3.5 12h16M13.5 5.5 20 12l-6.500 6.500" fill="none" stroke="currentColor" stroke-width="2.300" stroke-linecap="round" stroke-linejoin="round"/></svg> B</td>
+<td><strong>yes</strong></td>
+</tr>
+<tr>
+<td>Eli</td>
+<td>11</td>
+<td>2 <svg class="arr" viewBox="0 0 24 24" role="img" aria-label="to"><path d="M3.5 12h16M13.5 5.5 20 12l-6.500 6.500" fill="none" stroke="currentColor" stroke-width="2.300" stroke-linecap="round" stroke-linejoin="round"/></svg> C</td>
+<td>3 <svg class="arr" viewBox="0 0 24 24" role="img" aria-label="to"><path d="M3.5 12h16M13.5 5.5 20 12l-6.500 6.500" fill="none" stroke="currentColor" stroke-width="2.300" stroke-linecap="round" stroke-linejoin="round"/></svg> D</td>
+<td><strong>yes</strong></td>
+</tr>
+</tbody></table>
+<p><strong>Five of six users moved.</strong> For each of them, we now ask a server that has never seen them. That is a <strong>cache miss</strong>, so the request goes to the slow database. With millions of users, almost all of them miss at the same moment, and the database is flooded. We added a server to help, and made things worse.</p>
+<p>This is the problem consistent hashing solves.</p>
+<hr>
+<h2>4. The fix: put everything on a clock</h2>
+<p>Here is the new rule, in three steps:</p>
+<ol>
+<li><strong>Put each server on the clock.</strong> We hash the server&#39;s name too. Say A lands on <strong>2</strong>, B on <strong>6</strong> and C on <strong>10</strong>.</li>
+<li><strong>Put each user on the clock</strong> at their number (Alice at 1, Bob at 3, and so on).</li>
+<li><strong>Each user walks clockwise until they meet a server.</strong> That server is theirs.</li>
+</ol>
+<p><figure class="img" role="img" aria-label="Three servers on the clock"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 520" font-family="'Source Sans 3', 'Guide Symbols', sans-serif">
+<rect width="520" height="520" fill="#ffffff"/>
+<text x="260" y="34" text-anchor="middle" font-size="22" font-weight="700" fill="#14161c">Three servers on the clock</text>
+<path d="M216.0,105.8 A170,170 0 0 1 304.0,105.8" stroke="#1fb89a" stroke-width="16" fill="none" opacity="0.35"/>
+<path d="M304.0,105.8 A170,170 0 0 1 380.2,149.8" stroke="#1fb89a" stroke-width="16" fill="none" opacity="0.35"/>
+<path d="M380.2,149.8 A170,170 0 0 1 424.2,226.0" stroke="#1fb89a" stroke-width="16" fill="none" opacity="0.35"/>
+<path d="M424.2,226.0 A170,170 0 0 1 424.2,314.0" stroke="#563bfe" stroke-width="16" fill="none" opacity="0.35"/>
+<path d="M424.2,314.0 A170,170 0 0 1 380.2,390.2" stroke="#563bfe" stroke-width="16" fill="none" opacity="0.35"/>
+<path d="M380.2,390.2 A170,170 0 0 1 304.0,434.2" stroke="#563bfe" stroke-width="16" fill="none" opacity="0.35"/>
+<path d="M304.0,434.2 A170,170 0 0 1 216.0,434.2" stroke="#563bfe" stroke-width="16" fill="none" opacity="0.35"/>
+<path d="M216.0,434.2 A170,170 0 0 1 139.8,390.2" stroke="#e0a100" stroke-width="16" fill="none" opacity="0.35"/>
+<path d="M139.8,390.2 A170,170 0 0 1 95.8,314.0" stroke="#e0a100" stroke-width="16" fill="none" opacity="0.35"/>
+<path d="M95.8,314.0 A170,170 0 0 1 95.8,226.0" stroke="#e0a100" stroke-width="16" fill="none" opacity="0.35"/>
+<path d="M95.8,226.0 A170,170 0 0 1 139.8,149.8" stroke="#e0a100" stroke-width="16" fill="none" opacity="0.35"/>
+<path d="M139.8,149.8 A170,170 0 0 1 216.0,105.8" stroke="#1fb89a" stroke-width="16" fill="none" opacity="0.35"/>
+<circle cx="260" cy="270" r="170" fill="none" stroke="#9aa3b2" stroke-width="2"/>
+<text x="260.0" y="140.0" text-anchor="middle" font-size="17" fill="#6b7280">0</text>
+<text x="328.0" y="158.2" text-anchor="middle" font-size="17" fill="#6b7280">1</text>
+<text x="377.8" y="208.0" text-anchor="middle" font-size="17" fill="#6b7280">2</text>
+<text x="396.0" y="276.0" text-anchor="middle" font-size="17" fill="#6b7280">3</text>
+<text x="377.8" y="344.0" text-anchor="middle" font-size="17" fill="#6b7280">4</text>
+<text x="328.0" y="393.8" text-anchor="middle" font-size="17" fill="#6b7280">5</text>
+<text x="260.0" y="412.0" text-anchor="middle" font-size="17" fill="#6b7280">6</text>
+<text x="192.0" y="393.8" text-anchor="middle" font-size="17" fill="#6b7280">7</text>
+<text x="142.2" y="344.0" text-anchor="middle" font-size="17" fill="#6b7280">8</text>
+<text x="124.0" y="276.0" text-anchor="middle" font-size="17" fill="#6b7280">9</text>
+<text x="142.2" y="208.0" text-anchor="middle" font-size="17" fill="#6b7280">10</text>
+<text x="192.0" y="158.2" text-anchor="middle" font-size="17" fill="#6b7280">11</text>
+<text x="260" y="276" text-anchor="middle" font-size="16" fill="#6b7280">walk clockwise</text>
+<rect x="390.2" y="168.0" width="34" height="34" rx="6" fill="#1fb89a"/>
+<text x="407.2" y="192.0" text-anchor="middle" font-size="20" font-weight="700" fill="#fff">A</text>
+<rect x="243.0" y="423.0" width="34" height="34" rx="6" fill="#563bfe"/>
+<text x="260.0" y="447.0" text-anchor="middle" font-size="20" font-weight="700" fill="#fff">B</text>
+<rect x="95.8" y="168.0" width="34" height="34" rx="6" fill="#e0a100"/>
+<text x="112.8" y="192.0" text-anchor="middle" font-size="20" font-weight="700" fill="#fff">C</text>
+<circle cx="345.0" cy="122.8" r="7" fill="#1fb89a" stroke="#fff" stroke-width="2"/>
+<text x="364.0" y="95.9" text-anchor="middle" font-size="17" fill="#1fb89a">Alice</text>
+<circle cx="430.0" cy="270.0" r="7" fill="#563bfe" stroke="#fff" stroke-width="2"/>
+<text x="468.0" y="276.0" text-anchor="middle" font-size="17" fill="#563bfe">Bob</text>
+<circle cx="345.0" cy="417.2" r="7" fill="#563bfe" stroke="#fff" stroke-width="2"/>
+<text x="364.0" y="456.1" text-anchor="middle" font-size="17" fill="#563bfe">Chen</text>
+<circle cx="112.8" cy="355.0" r="7" fill="#e0a100" stroke="#fff" stroke-width="2"/>
+<text x="79.9" y="380.0" text-anchor="middle" font-size="17" fill="#e0a100">Dina</text>
+<circle cx="90.0" cy="270.0" r="7" fill="#e0a100" stroke="#fff" stroke-width="2"/>
+<text x="52.0" y="276.0" text-anchor="middle" font-size="17" fill="#e0a100">Farah</text>
+<circle cx="175.0" cy="122.8" r="7" fill="#1fb89a" stroke="#fff" stroke-width="2"/>
+<text x="156.0" y="95.9" text-anchor="middle" font-size="17" fill="#1fb89a">Eli</text>
+<metadata><c2pa:manifest>AAAWgmp1bWIAAAAeanVtZGMycGEAEQAQgAAAqgA4m3EDYzJwYQAAABZcanVtYgAAAEdqdW1kYzJtYQARABCAAACqADibcQN1cm46YzJwYTo5ZWE5MjVkMS04YTA4LTQ5NDEtOTMxYy0wYmJkN2RiYzhlMTkAAAADl2p1bWIAAAApanVtZGMyYXMAEQAQgAAAqgA4m3EDYzJwYS5hc3NlcnRpb25zAAAAALxqdW1iAAAARGp1bWRjYm9yABEAEIAAAKoAOJtxE2MycGEuaW5ncmVkaWVudC52MwAAAAAYYzJzaAMyIi/4Qgjw6KOfZpTtnYAAAABwY2JvcqNpZGM6Zm9ybWF0bWltYWdlL3N2Zyt4bWxqaW5zdGFuY2VJRHgseG1wOmlpZDpjZTdkYjg5Mi01MjdkLTQ1Y2YtOGE2YS0zODdlY2VkN2Q1ZGZscmVsYXRpb25zaGlwaHBhcmVudE9mAAAB4mp1bWIAAABBanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5hY3Rpb25zLnYyAAAAABhjMnNoK6m1r4919ELkJ4S+ZxN4TAAAAZljYm9yomdhY3Rpb25zgqJmYWN0aW9ua2MycGEub3BlbmVkanBhcmFtZXRlcnOha2luZ3JlZGllbnRzgaJjdXJseC1zZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmluZ3JlZGllbnQudjNkaGFzaFggQ4mLZtz31hgcyaa8qCFPJIJmCctm+lvFlitWKUA+zHCkZmFjdGlvbngdY29tLmFudGhyb3BpYy5jbGF1ZGUucHJvdmlkZWRqcGFyYW1ldGVyc6F4H2NvbS5hbnRocm9waWMub3JpZ2luLWNvbmZpZGVuY2VndW5rbm93bmtkZXNjcmlwdGlvbnhmQ2xhdWRlIHByb3ZpZGVkIHRoaXMgZmlsZSBhdCB0aGUgcmVxdWVzdCBvZiBhIHVzZXIgYW5kIG1heSBoYXZlIGNyZWF0ZWQgb3IgbW9kaWZpZWQgdGhlIGZpbGUgY29udGVudHMubXNvZnR3YXJlQWdlbnShZG5hbWVmQ2xhdWRlcmFsbEFjdGlvbnNJbmNsdWRlZPUAAADIanVtYgAAAEBqdW1kY2JvcgARABCAAACqADibcRNjMnBhLmhhc2guZGF0YQAAAAAYYzJzaHQM0zFGO/rUDoPB5zVxP40AAACAY2JvcqVjYWxnZnNoYTI1NmNwYWRMAAAAAAAAAAAAAAAAZGhhc2hYIDug46G+qSjA5a3wHF7wC0NA9KHkKywT1yIj9ncOBiLuZG5hbWVuanVtYmYgbWFuaWZlc3RqZXhjbHVzaW9uc4GiZXN0YXJ0GRGGZmxlbmd0aBkeBAAAAj5qdW1iAAAAJ2p1bWRjMmNsABEAEIAAAKoAOJtxA2MycGEuY2xhaW0udjIAAAACD2Nib3KlY2FsZ2ZzaGEyNTZpc2lnbmF0dXJleE1zZWxmI2p1bWJmPS9jMnBhL3VybjpjMnBhOjllYTkyNWQxLThhMDgtNDk0MS05MzFjLTBiYmQ3ZGJjOGUxOS9jMnBhLnNpZ25hdHVyZWppbnN0YW5jZUlEeCx4bXA6aWlkOjE4YmQ4OTRkLWQ0ZjYtNDgxMS1hN2RhLTg4M2IzOWNlYTg3NnJjcmVhdGVkX2Fzc2VydGlvbnODomN1cmx4LXNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuaW5ncmVkaWVudC52M2RoYXNoWCBDiYtm3PfWGBzJpryoIU8kgmYJy2b6W8WWK1YpQD7McKJjdXJseCpzZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmFjdGlvbnMudjJkaGFzaFgg5/KC6owOMj2CJICqFyDmI69QtAFQ5YwAh6982ICloIqiY3VybHgpc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5oYXNoLmRhdGFkaGFzaFggmnegTNe95oEUdwGxrp4ENc7+RK+fYB/93kJcT8gEZyV0Y2xhaW1fZ2VuZXJhdG9yX2luZm+jZG5hbWVvQW50aHJvcGljIEZpbGVzZ3ZlcnNpb25lMS4wLjBrc3BlY1ZlcnNpb25lMi40LjAAABA4anVtYgAAAChqdW1kYzJjcwARABCAAACqADibcQNjMnBhLnNpZ25hdHVyZQAAABAIY2JvctKEWQISogEmGCFZAgowggIGMIIBjaADAgECAhRA5aAK7sI50L64g/oGQgU9Z1UTADAKBggqhkjOPQQDAzBJMRcwFQYDVQQKEw5BbnRocm9waWMsIFBCQzEuMCwGA1UEAxMlQW50aHJvcGljIENvbnRlbnQgQ3JlZGVudGlhbHMgUm9vdCBDQTAeFw0yNjA4MDcxODQzNTZaFw0yODA4MDYxOTQzNTZaMEQxFzAVBgNVBAoTDkFudGhyb3BpYywgUEJDMSkwJwYDVQQDEyBBbnRocm9waWMgQ2xhdWRlIENvbnRlbnQgU2lnbmluZzBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABJh6CmvLUBgFFNU0vUKlOVtE6djd17L5SuwX0LemFisBM3dkd/3cyjxFA3Qo5S46fX0/ihY0VZ7mfb9KF703t5OjWDBWMA4GA1UdDwEB/wQEAwIHgDAVBgNVHSUEDjAMBgorBgEEAYPoXgIBMAwGA1UdEwEB/wQCMAAwHwYDVR0jBBgwFoAUzlHiBIFOZFsj+OPEz5o+nMHXXMIwCgYIKoZIzj0EAwMDZwAwZAIwMXMdFJ4BetLLVY7ORuE9noqbbAZOZn/aArXyTwFAZfKrPzxF2vPoJNf1+UCdg1XGAjBwX1zd9WGqYkqmL5SFqw1QySjr1zJfpJM9+1rdDwSPLMOPOjKuiXjoU/pUUeG9RwmhY3BhZFkNngAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPZYQCTq6gu8Pu5V+PZehPP/s970LZ1PGsh/wFZuL+nMWHpVCFp5VCQN5nwmYbvqlSEhWnwb+QR/Jaa1C7/ui1WK6jY=</c2pa:manifest></metadata></svg></figure></p>
+<p>Let&#39;s walk it:</p>
+<table>
+<thead>
+<tr>
+<th>User</th>
+<th>Starts at</th>
+<th>Walks clockwise to…</th>
+<th>Server</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Alice</td>
+<td>1</td>
+<td>2</td>
+<td><strong>A</strong></td>
+</tr>
+<tr>
+<td>Bob</td>
+<td>3</td>
+<td>4, 5, 6</td>
+<td><strong>B</strong></td>
+</tr>
+<tr>
+<td>Chen</td>
+<td>5</td>
+<td>6</td>
+<td><strong>B</strong></td>
+</tr>
+<tr>
+<td>Dina</td>
+<td>8</td>
+<td>9, 10</td>
+<td><strong>C</strong></td>
+</tr>
+<tr>
+<td>Farah</td>
+<td>9</td>
+<td>10</td>
+<td><strong>C</strong></td>
+</tr>
+<tr>
+<td>Eli</td>
+<td>11</td>
+<td>0, 1, 2 (goes round past 12 o&#39;clock)</td>
+<td><strong>A</strong></td>
+</tr>
+</tbody></table>
+<p>Notice what this means: <strong>each server looks after the hours just before it.</strong> A looks after 11, 0, 1, 2. B looks after 3 to 6. C looks after 7 to 10. The colours on the clock show this.</p>
+<p>That&#39;s all consistent hashing is: <strong>a clock, and &quot;walk clockwise to the next server&quot;.</strong> The rest of this guide shows why that small change is so useful.</p>
+<hr>
+<h2>5. Adding a server: almost nobody moves</h2>
+<p>We add server <strong>D</strong>, and it lands on <strong>4</strong>.</p>
+<p><figure class="img" role="img" aria-label="Server D joins"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 520" font-family="'Source Sans 3', 'Guide Symbols', sans-serif">
+<rect width="520" height="520" fill="#ffffff"/>
+<text x="260" y="34" text-anchor="middle" font-size="22" font-weight="700" fill="#14161c">Server D joins at 4 (★ = moved)</text>
+<path d="M216.0,105.8 A170,170 0 0 1 304.0,105.8" stroke="#1fb89a" stroke-width="16" fill="none" opacity="0.35"/>
+<path d="M304.0,105.8 A170,170 0 0 1 380.2,149.8" stroke="#1fb89a" stroke-width="16" fill="none" opacity="0.35"/>
+<path d="M380.2,149.8 A170,170 0 0 1 424.2,226.0" stroke="#1fb89a" stroke-width="16" fill="none" opacity="0.35"/>
+<path d="M424.2,226.0 A170,170 0 0 1 424.2,314.0" stroke="#e0457b" stroke-width="16" fill="none" opacity="0.35"/>
+<path d="M424.2,314.0 A170,170 0 0 1 380.2,390.2" stroke="#e0457b" stroke-width="16" fill="none" opacity="0.35"/>
+<path d="M380.2,390.2 A170,170 0 0 1 304.0,434.2" stroke="#563bfe" stroke-width="16" fill="none" opacity="0.35"/>
+<path d="M304.0,434.2 A170,170 0 0 1 216.0,434.2" stroke="#563bfe" stroke-width="16" fill="none" opacity="0.35"/>
+<path d="M216.0,434.2 A170,170 0 0 1 139.8,390.2" stroke="#e0a100" stroke-width="16" fill="none" opacity="0.35"/>
+<path d="M139.8,390.2 A170,170 0 0 1 95.8,314.0" stroke="#e0a100" stroke-width="16" fill="none" opacity="0.35"/>
+<path d="M95.8,314.0 A170,170 0 0 1 95.8,226.0" stroke="#e0a100" stroke-width="16" fill="none" opacity="0.35"/>
+<path d="M95.8,226.0 A170,170 0 0 1 139.8,149.8" stroke="#e0a100" stroke-width="16" fill="none" opacity="0.35"/>
+<path d="M139.8,149.8 A170,170 0 0 1 216.0,105.8" stroke="#1fb89a" stroke-width="16" fill="none" opacity="0.35"/>
+<circle cx="260" cy="270" r="170" fill="none" stroke="#9aa3b2" stroke-width="2"/>
+<text x="260.0" y="140.0" text-anchor="middle" font-size="17" fill="#6b7280">0</text>
+<text x="328.0" y="158.2" text-anchor="middle" font-size="17" fill="#6b7280">1</text>
+<text x="377.8" y="208.0" text-anchor="middle" font-size="17" fill="#6b7280">2</text>
+<text x="396.0" y="276.0" text-anchor="middle" font-size="17" fill="#6b7280">3</text>
+<text x="377.8" y="344.0" text-anchor="middle" font-size="17" fill="#6b7280">4</text>
+<text x="328.0" y="393.8" text-anchor="middle" font-size="17" fill="#6b7280">5</text>
+<text x="260.0" y="412.0" text-anchor="middle" font-size="17" fill="#6b7280">6</text>
+<text x="192.0" y="393.8" text-anchor="middle" font-size="17" fill="#6b7280">7</text>
+<text x="142.2" y="344.0" text-anchor="middle" font-size="17" fill="#6b7280">8</text>
+<text x="124.0" y="276.0" text-anchor="middle" font-size="17" fill="#6b7280">9</text>
+<text x="142.2" y="208.0" text-anchor="middle" font-size="17" fill="#6b7280">10</text>
+<text x="192.0" y="158.2" text-anchor="middle" font-size="17" fill="#6b7280">11</text>
+<text x="260" y="276" text-anchor="middle" font-size="16" fill="#6b7280">walk clockwise</text>
+<rect x="390.2" y="168.0" width="34" height="34" rx="6" fill="#1fb89a"/>
+<text x="407.2" y="192.0" text-anchor="middle" font-size="20" font-weight="700" fill="#fff">A</text>
+<rect x="243.0" y="423.0" width="34" height="34" rx="6" fill="#563bfe"/>
+<text x="260.0" y="447.0" text-anchor="middle" font-size="20" font-weight="700" fill="#fff">B</text>
+<rect x="95.8" y="168.0" width="34" height="34" rx="6" fill="#e0a100"/>
+<text x="112.8" y="192.0" text-anchor="middle" font-size="20" font-weight="700" fill="#fff">C</text>
+<rect x="390.2" y="338.0" width="34" height="34" rx="6" fill="#e0457b"/>
+<text x="407.2" y="362.0" text-anchor="middle" font-size="20" font-weight="700" fill="#fff">D</text>
+<circle cx="345.0" cy="122.8" r="7" fill="#1fb89a" stroke="#fff" stroke-width="2"/>
+<text x="364.0" y="95.9" text-anchor="middle" font-size="17" fill="#1fb89a">Alice</text>
+<circle cx="430.0" cy="270.0" r="7" fill="#e0457b" stroke="#fff" stroke-width="2"/>
+<text x="468.0" y="276.0" text-anchor="middle" font-size="17" fill="#e0457b" font-weight="700">Bob ★</text>
+<circle cx="345.0" cy="417.2" r="7" fill="#563bfe" stroke="#fff" stroke-width="2"/>
+<text x="364.0" y="456.1" text-anchor="middle" font-size="17" fill="#563bfe">Chen</text>
+<circle cx="112.8" cy="355.0" r="7" fill="#e0a100" stroke="#fff" stroke-width="2"/>
+<text x="79.9" y="380.0" text-anchor="middle" font-size="17" fill="#e0a100">Dina</text>
+<circle cx="90.0" cy="270.0" r="7" fill="#e0a100" stroke="#fff" stroke-width="2"/>
+<text x="52.0" y="276.0" text-anchor="middle" font-size="17" fill="#e0a100">Farah</text>
+<circle cx="175.0" cy="122.8" r="7" fill="#1fb89a" stroke="#fff" stroke-width="2"/>
+<text x="156.0" y="95.9" text-anchor="middle" font-size="17" fill="#1fb89a">Eli</text>
+<metadata><c2pa:manifest>AAAWgmp1bWIAAAAeanVtZGMycGEAEQAQgAAAqgA4m3EDYzJwYQAAABZcanVtYgAAAEdqdW1kYzJtYQARABCAAACqADibcQN1cm46YzJwYTphMGEyM2MyMy1iZjA3LTRiZTAtOTk4ZC05NjRiMmYyOGVhNDAAAAADl2p1bWIAAAApanVtZGMyYXMAEQAQgAAAqgA4m3EDYzJwYS5hc3NlcnRpb25zAAAAALxqdW1iAAAARGp1bWRjYm9yABEAEIAAAKoAOJtxE2MycGEuaW5ncmVkaWVudC52MwAAAAAYYzJzaH769XdWlK06T8+ZnIr8fJsAAABwY2JvcqNpZGM6Zm9ybWF0bWltYWdlL3N2Zyt4bWxqaW5zdGFuY2VJRHgseG1wOmlpZDo2NzhjZDI4ZC1lZTRlLTQwODUtODViNC03ZmI3MTFjZjQ4NjlscmVsYXRpb25zaGlwaHBhcmVudE9mAAAB4mp1bWIAAABBanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5hY3Rpb25zLnYyAAAAABhjMnNoiNF/ypA0FRtb1n2kUZRAuQAAAZljYm9yomdhY3Rpb25zgqJmYWN0aW9ua2MycGEub3BlbmVkanBhcmFtZXRlcnOha2luZ3JlZGllbnRzgaJjdXJseC1zZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmluZ3JlZGllbnQudjNkaGFzaFggHwMss73zNH49cskXBAoTaXTB8dEz8c3aEAUirxnUtxSkZmFjdGlvbngdY29tLmFudGhyb3BpYy5jbGF1ZGUucHJvdmlkZWRqcGFyYW1ldGVyc6F4H2NvbS5hbnRocm9waWMub3JpZ2luLWNvbmZpZGVuY2VndW5rbm93bmtkZXNjcmlwdGlvbnhmQ2xhdWRlIHByb3ZpZGVkIHRoaXMgZmlsZSBhdCB0aGUgcmVxdWVzdCBvZiBhIHVzZXIgYW5kIG1heSBoYXZlIGNyZWF0ZWQgb3IgbW9kaWZpZWQgdGhlIGZpbGUgY29udGVudHMubXNvZnR3YXJlQWdlbnShZG5hbWVmQ2xhdWRlcmFsbEFjdGlvbnNJbmNsdWRlZPUAAADIanVtYgAAAEBqdW1kY2JvcgARABCAAACqADibcRNjMnBhLmhhc2guZGF0YQAAAAAYYzJzaOPjnRgsRZX/wVncB1Z3K8oAAACAY2JvcqVjYWxnZnNoYTI1NmNwYWRMAAAAAAAAAAAAAAAAZGhhc2hYIBMLBihV8W34inxyjumTenVuJvDvvO5AtM/eS59f5wzcZG5hbWVuanVtYmYgbWFuaWZlc3RqZXhjbHVzaW9uc4GiZXN0YXJ0GRJRZmxlbmd0aBkeBAAAAj5qdW1iAAAAJ2p1bWRjMmNsABEAEIAAAKoAOJtxA2MycGEuY2xhaW0udjIAAAACD2Nib3KlY2FsZ2ZzaGEyNTZpc2lnbmF0dXJleE1zZWxmI2p1bWJmPS9jMnBhL3VybjpjMnBhOmEwYTIzYzIzLWJmMDctNGJlMC05OThkLTk2NGIyZjI4ZWE0MC9jMnBhLnNpZ25hdHVyZWppbnN0YW5jZUlEeCx4bXA6aWlkOjRkZDFlZmRlLTU3MzItNDk5Ni1iNTY5LTY3MmI1YjY0NDA0ZHJjcmVhdGVkX2Fzc2VydGlvbnODomN1cmx4LXNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuaW5ncmVkaWVudC52M2RoYXNoWCAfAyyzvfM0fj1yyRcEChNpdMHx0TPxzdoQBSKvGdS3FKJjdXJseCpzZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmFjdGlvbnMudjJkaGFzaFggGCdN41dQNfYbFyuFLr4zVqjplTGXU+gtzS55ImUMMXCiY3VybHgpc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5oYXNoLmRhdGFkaGFzaFggcKyxrKMMTTIYEjuiVMSIKUMfLocvk+LiapYEByGM/hV0Y2xhaW1fZ2VuZXJhdG9yX2luZm+jZG5hbWVvQW50aHJvcGljIEZpbGVzZ3ZlcnNpb25lMS4wLjBrc3BlY1ZlcnNpb25lMi40LjAAABA4anVtYgAAAChqdW1kYzJjcwARABCAAACqADibcQNjMnBhLnNpZ25hdHVyZQAAABAIY2JvctKEWQISogEmGCFZAgowggIGMIIBjaADAgECAhRA5aAK7sI50L64g/oGQgU9Z1UTADAKBggqhkjOPQQDAzBJMRcwFQYDVQQKEw5BbnRocm9waWMsIFBCQzEuMCwGA1UEAxMlQW50aHJvcGljIENvbnRlbnQgQ3JlZGVudGlhbHMgUm9vdCBDQTAeFw0yNjA4MDcxODQzNTZaFw0yODA4MDYxOTQzNTZaMEQxFzAVBgNVBAoTDkFudGhyb3BpYywgUEJDMSkwJwYDVQQDEyBBbnRocm9waWMgQ2xhdWRlIENvbnRlbnQgU2lnbmluZzBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABJh6CmvLUBgFFNU0vUKlOVtE6djd17L5SuwX0LemFisBM3dkd/3cyjxFA3Qo5S46fX0/ihY0VZ7mfb9KF703t5OjWDBWMA4GA1UdDwEB/wQEAwIHgDAVBgNVHSUEDjAMBgorBgEEAYPoXgIBMAwGA1UdEwEB/wQCMAAwHwYDVR0jBBgwFoAUzlHiBIFOZFsj+OPEz5o+nMHXXMIwCgYIKoZIzj0EAwMDZwAwZAIwMXMdFJ4BetLLVY7ORuE9noqbbAZOZn/aArXyTwFAZfKrPzxF2vPoJNf1+UCdg1XGAjBwX1zd9WGqYkqmL5SFqw1QySjr1zJfpJM9+1rdDwSPLMOPOjKuiXjoU/pUUeG9RwmhY3BhZFkNngAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPZYQJWtnkWGL9ttyeb0C1cDfn1hTS6w2TNbTrWBgd63Rhi3b7ClQl9C7tsWGbLBfNTiAQpe2MZKTR9lWnKLRhBnQLA=</c2pa:manifest></metadata></svg></figure></p>
+<p>Walk again. Only one person now meets a different server first:</p>
+<ul>
+<li><strong>Bob</strong> (at 3) used to walk to B at 6. Now he meets <strong>D at 4</strong> first. <strong>Bob moves.</strong></li>
+<li>Everyone else meets the same server as before.</li>
+</ul>
+<p><strong>One of six users moved</strong>, compared with five of six with the remainder rule. D only took the hours just before it (3 and 4) away from <strong>one</strong> neighbour, B. A and C did not change at all.</p>
+<hr>
+<h2>6. Removing a server: only its own users move</h2>
+<p>Go back to A, B and C. Now server <strong>B</strong> (at 6) breaks or is removed.</p>
+<p><figure class="img" role="img" aria-label="Server B leaves"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 520" font-family="'Source Sans 3', 'Guide Symbols', sans-serif">
+<rect width="520" height="520" fill="#ffffff"/>
+<text x="260" y="34" text-anchor="middle" font-size="22" font-weight="700" fill="#14161c">Server B leaves (★ = moved)</text>
+<path d="M216.0,105.8 A170,170 0 0 1 304.0,105.8" stroke="#1fb89a" stroke-width="16" fill="none" opacity="0.35"/>
+<path d="M304.0,105.8 A170,170 0 0 1 380.2,149.8" stroke="#1fb89a" stroke-width="16" fill="none" opacity="0.35"/>
+<path d="M380.2,149.8 A170,170 0 0 1 424.2,226.0" stroke="#1fb89a" stroke-width="16" fill="none" opacity="0.35"/>
+<path d="M424.2,226.0 A170,170 0 0 1 424.2,314.0" stroke="#e0a100" stroke-width="16" fill="none" opacity="0.35"/>
+<path d="M424.2,314.0 A170,170 0 0 1 380.2,390.2" stroke="#e0a100" stroke-width="16" fill="none" opacity="0.35"/>
+<path d="M380.2,390.2 A170,170 0 0 1 304.0,434.2" stroke="#e0a100" stroke-width="16" fill="none" opacity="0.35"/>
+<path d="M304.0,434.2 A170,170 0 0 1 216.0,434.2" stroke="#e0a100" stroke-width="16" fill="none" opacity="0.35"/>
+<path d="M216.0,434.2 A170,170 0 0 1 139.8,390.2" stroke="#e0a100" stroke-width="16" fill="none" opacity="0.35"/>
+<path d="M139.8,390.2 A170,170 0 0 1 95.8,314.0" stroke="#e0a100" stroke-width="16" fill="none" opacity="0.35"/>
+<path d="M95.8,314.0 A170,170 0 0 1 95.8,226.0" stroke="#e0a100" stroke-width="16" fill="none" opacity="0.35"/>
+<path d="M95.8,226.0 A170,170 0 0 1 139.8,149.8" stroke="#e0a100" stroke-width="16" fill="none" opacity="0.35"/>
+<path d="M139.8,149.8 A170,170 0 0 1 216.0,105.8" stroke="#1fb89a" stroke-width="16" fill="none" opacity="0.35"/>
+<circle cx="260" cy="270" r="170" fill="none" stroke="#9aa3b2" stroke-width="2"/>
+<text x="260.0" y="140.0" text-anchor="middle" font-size="17" fill="#6b7280">0</text>
+<text x="328.0" y="158.2" text-anchor="middle" font-size="17" fill="#6b7280">1</text>
+<text x="377.8" y="208.0" text-anchor="middle" font-size="17" fill="#6b7280">2</text>
+<text x="396.0" y="276.0" text-anchor="middle" font-size="17" fill="#6b7280">3</text>
+<text x="377.8" y="344.0" text-anchor="middle" font-size="17" fill="#6b7280">4</text>
+<text x="328.0" y="393.8" text-anchor="middle" font-size="17" fill="#6b7280">5</text>
+<text x="260.0" y="412.0" text-anchor="middle" font-size="17" fill="#6b7280">6</text>
+<text x="192.0" y="393.8" text-anchor="middle" font-size="17" fill="#6b7280">7</text>
+<text x="142.2" y="344.0" text-anchor="middle" font-size="17" fill="#6b7280">8</text>
+<text x="124.0" y="276.0" text-anchor="middle" font-size="17" fill="#6b7280">9</text>
+<text x="142.2" y="208.0" text-anchor="middle" font-size="17" fill="#6b7280">10</text>
+<text x="192.0" y="158.2" text-anchor="middle" font-size="17" fill="#6b7280">11</text>
+<text x="260" y="276" text-anchor="middle" font-size="16" fill="#6b7280">walk clockwise</text>
+<rect x="390.2" y="168.0" width="34" height="34" rx="6" fill="#1fb89a"/>
+<text x="407.2" y="192.0" text-anchor="middle" font-size="20" font-weight="700" fill="#fff">A</text>
+<rect x="95.8" y="168.0" width="34" height="34" rx="6" fill="#e0a100"/>
+<text x="112.8" y="192.0" text-anchor="middle" font-size="20" font-weight="700" fill="#fff">C</text>
+<circle cx="345.0" cy="122.8" r="7" fill="#1fb89a" stroke="#fff" stroke-width="2"/>
+<text x="364.0" y="95.9" text-anchor="middle" font-size="17" fill="#1fb89a">Alice</text>
+<circle cx="430.0" cy="270.0" r="7" fill="#e0a100" stroke="#fff" stroke-width="2"/>
+<text x="468.0" y="276.0" text-anchor="middle" font-size="17" fill="#e0a100" font-weight="700">Bob ★</text>
+<circle cx="345.0" cy="417.2" r="7" fill="#e0a100" stroke="#fff" stroke-width="2"/>
+<text x="364.0" y="456.1" text-anchor="middle" font-size="17" fill="#e0a100" font-weight="700">Chen ★</text>
+<circle cx="112.8" cy="355.0" r="7" fill="#e0a100" stroke="#fff" stroke-width="2"/>
+<text x="79.9" y="380.0" text-anchor="middle" font-size="17" fill="#e0a100">Dina</text>
+<circle cx="90.0" cy="270.0" r="7" fill="#e0a100" stroke="#fff" stroke-width="2"/>
+<text x="52.0" y="276.0" text-anchor="middle" font-size="17" fill="#e0a100">Farah</text>
+<circle cx="175.0" cy="122.8" r="7" fill="#1fb89a" stroke="#fff" stroke-width="2"/>
+<text x="156.0" y="95.9" text-anchor="middle" font-size="17" fill="#1fb89a">Eli</text>
+<metadata><c2pa:manifest>AAAWgmp1bWIAAAAeanVtZGMycGEAEQAQgAAAqgA4m3EDYzJwYQAAABZcanVtYgAAAEdqdW1kYzJtYQARABCAAACqADibcQN1cm46YzJwYTowNjkyMzM1MS0xY2U1LTQ3OWMtOGNlMi0wMThmOGRhNjViMjYAAAADl2p1bWIAAAApanVtZGMyYXMAEQAQgAAAqgA4m3EDYzJwYS5hc3NlcnRpb25zAAAAALxqdW1iAAAARGp1bWRjYm9yABEAEIAAAKoAOJtxE2MycGEuaW5ncmVkaWVudC52MwAAAAAYYzJzaLv84bs6mE1pLAr/yl0szGAAAABwY2JvcqNpZGM6Zm9ybWF0bWltYWdlL3N2Zyt4bWxqaW5zdGFuY2VJRHgseG1wOmlpZDpjMjQ2YTk3Ny1kZTJlLTQwYmUtODZmYS1lMzYxYjU2YmRmYzhscmVsYXRpb25zaGlwaHBhcmVudE9mAAAB4mp1bWIAAABBanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5hY3Rpb25zLnYyAAAAABhjMnNouhZQzqBtV2JpzdzsFgI8gQAAAZljYm9yomdhY3Rpb25zgqJmYWN0aW9ua2MycGEub3BlbmVkanBhcmFtZXRlcnOha2luZ3JlZGllbnRzgaJjdXJseC1zZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmluZ3JlZGllbnQudjNkaGFzaFggG6O1T3wq8Yomrt9UlKpJE2+xbVSEj/g085X4atjDRWekZmFjdGlvbngdY29tLmFudGhyb3BpYy5jbGF1ZGUucHJvdmlkZWRqcGFyYW1ldGVyc6F4H2NvbS5hbnRocm9waWMub3JpZ2luLWNvbmZpZGVuY2VndW5rbm93bmtkZXNjcmlwdGlvbnhmQ2xhdWRlIHByb3ZpZGVkIHRoaXMgZmlsZSBhdCB0aGUgcmVxdWVzdCBvZiBhIHVzZXIgYW5kIG1heSBoYXZlIGNyZWF0ZWQgb3IgbW9kaWZpZWQgdGhlIGZpbGUgY29udGVudHMubXNvZnR3YXJlQWdlbnShZG5hbWVmQ2xhdWRlcmFsbEFjdGlvbnNJbmNsdWRlZPUAAADIanVtYgAAAEBqdW1kY2JvcgARABCAAACqADibcRNjMnBhLmhhc2guZGF0YQAAAAAYYzJzaDPb/2mLeAPrWwlzEr99h0EAAACAY2JvcqVjYWxnZnNoYTI1NmNwYWRMAAAAAAAAAAAAAAAAZGhhc2hYIAcqQGkMuC8fHfDXfKy0TswIKff0exkA/MBxIyWPxlIgZG5hbWVuanVtYmYgbWFuaWZlc3RqZXhjbHVzaW9uc4GiZXN0YXJ0GREHZmxlbmd0aBkeBAAAAj5qdW1iAAAAJ2p1bWRjMmNsABEAEIAAAKoAOJtxA2MycGEuY2xhaW0udjIAAAACD2Nib3KlY2FsZ2ZzaGEyNTZpc2lnbmF0dXJleE1zZWxmI2p1bWJmPS9jMnBhL3VybjpjMnBhOjA2OTIzMzUxLTFjZTUtNDc5Yy04Y2UyLTAxOGY4ZGE2NWIyNi9jMnBhLnNpZ25hdHVyZWppbnN0YW5jZUlEeCx4bXA6aWlkOmVmZTNjNzIwLTAyYmItNDM1Mi1hYjRlLTk2MjNjZmM2Yzc2NHJjcmVhdGVkX2Fzc2VydGlvbnODomN1cmx4LXNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuaW5ncmVkaWVudC52M2RoYXNoWCAbo7VPfCrxiiau31SUqkkTb7FtVISP+DTzlfhq2MNFZ6JjdXJseCpzZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmFjdGlvbnMudjJkaGFzaFggGTIX5U5WtRau1az16doGCWa9mN2+hH5TaTpSoQiNSNGiY3VybHgpc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5oYXNoLmRhdGFkaGFzaFggyo1C6O70EJAQPNKG4KCGrphjU2BKnspuXEW+4aAGNz10Y2xhaW1fZ2VuZXJhdG9yX2luZm+jZG5hbWVvQW50aHJvcGljIEZpbGVzZ3ZlcnNpb25lMS4wLjBrc3BlY1ZlcnNpb25lMi40LjAAABA4anVtYgAAAChqdW1kYzJjcwARABCAAACqADibcQNjMnBhLnNpZ25hdHVyZQAAABAIY2JvctKEWQISogEmGCFZAgowggIGMIIBjaADAgECAhRA5aAK7sI50L64g/oGQgU9Z1UTADAKBggqhkjOPQQDAzBJMRcwFQYDVQQKEw5BbnRocm9waWMsIFBCQzEuMCwGA1UEAxMlQW50aHJvcGljIENvbnRlbnQgQ3JlZGVudGlhbHMgUm9vdCBDQTAeFw0yNjA4MDcxODQzNTZaFw0yODA4MDYxOTQzNTZaMEQxFzAVBgNVBAoTDkFudGhyb3BpYywgUEJDMSkwJwYDVQQDEyBBbnRocm9waWMgQ2xhdWRlIENvbnRlbnQgU2lnbmluZzBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABJh6CmvLUBgFFNU0vUKlOVtE6djd17L5SuwX0LemFisBM3dkd/3cyjxFA3Qo5S46fX0/ihY0VZ7mfb9KF703t5OjWDBWMA4GA1UdDwEB/wQEAwIHgDAVBgNVHSUEDjAMBgorBgEEAYPoXgIBMAwGA1UdEwEB/wQCMAAwHwYDVR0jBBgwFoAUzlHiBIFOZFsj+OPEz5o+nMHXXMIwCgYIKoZIzj0EAwMDZwAwZAIwMXMdFJ4BetLLVY7ORuE9noqbbAZOZn/aArXyTwFAZfKrPzxF2vPoJNf1+UCdg1XGAjBwX1zd9WGqYkqmL5SFqw1QySjr1zJfpJM9+1rdDwSPLMOPOjKuiXjoU/pUUeG9RwmhY3BhZFkNngAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPZYQDjdtQg3PMd+ZEEbFXWFnzZR+qaFO4gy39S7xUhW9/9V6cdHowrHSYY80/SflH4GEamneg62+XqBliNrGzpeoNU=</c2pa:manifest></metadata></svg></figure></p>
+<ul>
+<li><strong>Bob</strong> (3) and <strong>Chen</strong> (5) used to stop at B. B is gone, so they keep walking and reach <strong>C at 10</strong>. <strong>They move.</strong></li>
+<li>Alice, Dina, Farah and Eli never visited B, so nothing changes for them.</li>
+</ul>
+<p><strong>Only B&#39;s own users moved</strong>, and they all went to the next server clockwise. Nobody else noticed.</p>
+<blockquote>
+<p><strong>The big idea.</strong> With the remainder rule, changing the number of servers moves <strong>almost everyone</strong>. With the clock, it moves <strong>only the users next to the server that changed</strong>, about <strong>1 out of N</strong>.</p>
+</blockquote>
+<hr>
+<h2>7. One problem: unlucky spots</h2>
+<p>Servers get their spot from a hash, which is like a random number. Sometimes the spots are unlucky. Imagine A lands on 1, B on 2 and C on 3:</p>
+<p><figure class="img" role="img" aria-label="Unlucky spots"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 520" font-family="'Source Sans 3', 'Guide Symbols', sans-serif">
+<rect width="520" height="520" fill="#ffffff"/>
+<text x="260" y="34" text-anchor="middle" font-size="22" font-weight="700" fill="#14161c">Unlucky spots: A owns 10 hours</text>
+<path d="M216.0,105.8 A170,170 0 0 1 304.0,105.8" stroke="#1fb89a" stroke-width="16" fill="none" opacity="0.35"/>
+<path d="M304.0,105.8 A170,170 0 0 1 380.2,149.8" stroke="#1fb89a" stroke-width="16" fill="none" opacity="0.35"/>
+<path d="M380.2,149.8 A170,170 0 0 1 424.2,226.0" stroke="#563bfe" stroke-width="16" fill="none" opacity="0.35"/>
+<path d="M424.2,226.0 A170,170 0 0 1 424.2,314.0" stroke="#e0a100" stroke-width="16" fill="none" opacity="0.35"/>
+<path d="M424.2,314.0 A170,170 0 0 1 380.2,390.2" stroke="#1fb89a" stroke-width="16" fill="none" opacity="0.35"/>
+<path d="M380.2,390.2 A170,170 0 0 1 304.0,434.2" stroke="#1fb89a" stroke-width="16" fill="none" opacity="0.35"/>
+<path d="M304.0,434.2 A170,170 0 0 1 216.0,434.2" stroke="#1fb89a" stroke-width="16" fill="none" opacity="0.35"/>
+<path d="M216.0,434.2 A170,170 0 0 1 139.8,390.2" stroke="#1fb89a" stroke-width="16" fill="none" opacity="0.35"/>
+<path d="M139.8,390.2 A170,170 0 0 1 95.8,314.0" stroke="#1fb89a" stroke-width="16" fill="none" opacity="0.35"/>
+<path d="M95.8,314.0 A170,170 0 0 1 95.8,226.0" stroke="#1fb89a" stroke-width="16" fill="none" opacity="0.35"/>
+<path d="M95.8,226.0 A170,170 0 0 1 139.8,149.8" stroke="#1fb89a" stroke-width="16" fill="none" opacity="0.35"/>
+<path d="M139.8,149.8 A170,170 0 0 1 216.0,105.8" stroke="#1fb89a" stroke-width="16" fill="none" opacity="0.35"/>
+<circle cx="260" cy="270" r="170" fill="none" stroke="#9aa3b2" stroke-width="2"/>
+<text x="260.0" y="140.0" text-anchor="middle" font-size="17" fill="#6b7280">0</text>
+<text x="328.0" y="158.2" text-anchor="middle" font-size="17" fill="#6b7280">1</text>
+<text x="377.8" y="208.0" text-anchor="middle" font-size="17" fill="#6b7280">2</text>
+<text x="396.0" y="276.0" text-anchor="middle" font-size="17" fill="#6b7280">3</text>
+<text x="377.8" y="344.0" text-anchor="middle" font-size="17" fill="#6b7280">4</text>
+<text x="328.0" y="393.8" text-anchor="middle" font-size="17" fill="#6b7280">5</text>
+<text x="260.0" y="412.0" text-anchor="middle" font-size="17" fill="#6b7280">6</text>
+<text x="192.0" y="393.8" text-anchor="middle" font-size="17" fill="#6b7280">7</text>
+<text x="142.2" y="344.0" text-anchor="middle" font-size="17" fill="#6b7280">8</text>
+<text x="124.0" y="276.0" text-anchor="middle" font-size="17" fill="#6b7280">9</text>
+<text x="142.2" y="208.0" text-anchor="middle" font-size="17" fill="#6b7280">10</text>
+<text x="192.0" y="158.2" text-anchor="middle" font-size="17" fill="#6b7280">11</text>
+<text x="260" y="276" text-anchor="middle" font-size="16" fill="#6b7280">walk clockwise</text>
+<rect x="328.0" y="105.8" width="34" height="34" rx="6" fill="#1fb89a"/>
+<text x="345.0" y="129.8" text-anchor="middle" font-size="20" font-weight="700" fill="#fff">A</text>
+<rect x="390.2" y="168.0" width="34" height="34" rx="6" fill="#563bfe"/>
+<text x="407.2" y="192.0" text-anchor="middle" font-size="20" font-weight="700" fill="#fff">B</text>
+<rect x="413.0" y="253.0" width="34" height="34" rx="6" fill="#e0a100"/>
+<text x="430.0" y="277.0" text-anchor="middle" font-size="20" font-weight="700" fill="#fff">C</text>
+<metadata><c2pa:manifest>AAAWgmp1bWIAAAAeanVtZGMycGEAEQAQgAAAqgA4m3EDYzJwYQAAABZcanVtYgAAAEdqdW1kYzJtYQARABCAAACqADibcQN1cm46YzJwYTplM2JkNzhhYS0wZTQ1LTQ0MjAtYmQ4NS1kYTc3YzBlYzZlODAAAAADl2p1bWIAAAApanVtZGMyYXMAEQAQgAAAqgA4m3EDYzJwYS5hc3NlcnRpb25zAAAAALxqdW1iAAAARGp1bWRjYm9yABEAEIAAAKoAOJtxE2MycGEuaW5ncmVkaWVudC52MwAAAAAYYzJzaJEIdUH2C/KPcIpPgIEBCo8AAABwY2JvcqNpZGM6Zm9ybWF0bWltYWdlL3N2Zyt4bWxqaW5zdGFuY2VJRHgseG1wOmlpZDpkZjRmNWQzNC1jZTBjLTQxMzctYWM2OC1kNmQ2NDQ3MjM3NWJscmVsYXRpb25zaGlwaHBhcmVudE9mAAAB4mp1bWIAAABBanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5hY3Rpb25zLnYyAAAAABhjMnNoANtdQnLF7j8RcCo+myylzgAAAZljYm9yomdhY3Rpb25zgqJmYWN0aW9ua2MycGEub3BlbmVkanBhcmFtZXRlcnOha2luZ3JlZGllbnRzgaJjdXJseC1zZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmluZ3JlZGllbnQudjNkaGFzaFggG5suZEBTP7/rZf7zuoJSsJWBfWLLMQVJnfnf+KmJHGukZmFjdGlvbngdY29tLmFudGhyb3BpYy5jbGF1ZGUucHJvdmlkZWRqcGFyYW1ldGVyc6F4H2NvbS5hbnRocm9waWMub3JpZ2luLWNvbmZpZGVuY2VndW5rbm93bmtkZXNjcmlwdGlvbnhmQ2xhdWRlIHByb3ZpZGVkIHRoaXMgZmlsZSBhdCB0aGUgcmVxdWVzdCBvZiBhIHVzZXIgYW5kIG1heSBoYXZlIGNyZWF0ZWQgb3IgbW9kaWZpZWQgdGhlIGZpbGUgY29udGVudHMubXNvZnR3YXJlQWdlbnShZG5hbWVmQ2xhdWRlcmFsbEFjdGlvbnNJbmNsdWRlZPUAAADIanVtYgAAAEBqdW1kY2JvcgARABCAAACqADibcRNjMnBhLmhhc2guZGF0YQAAAAAYYzJzaAwWgeuSCQfat83y04L7HLsAAACAY2JvcqVjYWxnZnNoYTI1NmNwYWRMAAAAAAAAAAAAAAAAZGhhc2hYIPOlAb1vqm9LCMXmKlejOs1qXT6A4RxUbq8pN6LEdBDbZG5hbWVuanVtYmYgbWFuaWZlc3RqZXhjbHVzaW9uc4GiZXN0YXJ0GQ2CZmxlbmd0aBkeBAAAAj5qdW1iAAAAJ2p1bWRjMmNsABEAEIAAAKoAOJtxA2MycGEuY2xhaW0udjIAAAACD2Nib3KlY2FsZ2ZzaGEyNTZpc2lnbmF0dXJleE1zZWxmI2p1bWJmPS9jMnBhL3VybjpjMnBhOmUzYmQ3OGFhLTBlNDUtNDQyMC1iZDg1LWRhNzdjMGVjNmU4MC9jMnBhLnNpZ25hdHVyZWppbnN0YW5jZUlEeCx4bXA6aWlkOmZlMzQ1ZDViLTZlZjYtNDBkZC1iZjY4LTkxNTdhNTBlZTI3OHJjcmVhdGVkX2Fzc2VydGlvbnODomN1cmx4LXNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuaW5ncmVkaWVudC52M2RoYXNoWCAbmy5kQFM/v+tl/vO6glKwlYF9YssxBUmd+d/4qYkca6JjdXJseCpzZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmFjdGlvbnMudjJkaGFzaFggxq356VRWepelkWb8+gJO/6/wv0gpCUxsDDoLKNbcG9+iY3VybHgpc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5oYXNoLmRhdGFkaGFzaFggvzjnkXT9LjI7RAVxw+mWGgkBoZwMgi/7tpWyY8w87+10Y2xhaW1fZ2VuZXJhdG9yX2luZm+jZG5hbWVvQW50aHJvcGljIEZpbGVzZ3ZlcnNpb25lMS4wLjBrc3BlY1ZlcnNpb25lMi40LjAAABA4anVtYgAAAChqdW1kYzJjcwARABCAAACqADibcQNjMnBhLnNpZ25hdHVyZQAAABAIY2JvctKEWQISogEmGCFZAgowggIGMIIBjaADAgECAhRA5aAK7sI50L64g/oGQgU9Z1UTADAKBggqhkjOPQQDAzBJMRcwFQYDVQQKEw5BbnRocm9waWMsIFBCQzEuMCwGA1UEAxMlQW50aHJvcGljIENvbnRlbnQgQ3JlZGVudGlhbHMgUm9vdCBDQTAeFw0yNjA4MDcxODQzNTZaFw0yODA4MDYxOTQzNTZaMEQxFzAVBgNVBAoTDkFudGhyb3BpYywgUEJDMSkwJwYDVQQDEyBBbnRocm9waWMgQ2xhdWRlIENvbnRlbnQgU2lnbmluZzBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABJh6CmvLUBgFFNU0vUKlOVtE6djd17L5SuwX0LemFisBM3dkd/3cyjxFA3Qo5S46fX0/ihY0VZ7mfb9KF703t5OjWDBWMA4GA1UdDwEB/wQEAwIHgDAVBgNVHSUEDjAMBgorBgEEAYPoXgIBMAwGA1UdEwEB/wQCMAAwHwYDVR0jBBgwFoAUzlHiBIFOZFsj+OPEz5o+nMHXXMIwCgYIKoZIzj0EAwMDZwAwZAIwMXMdFJ4BetLLVY7ORuE9noqbbAZOZn/aArXyTwFAZfKrPzxF2vPoJNf1+UCdg1XGAjBwX1zd9WGqYkqmL5SFqw1QySjr1zJfpJM9+1rdDwSPLMOPOjKuiXjoU/pUUeG9RwmhY3BhZFkNngAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPZYQK/7wkfcQrqs/ZETuo2GTlUbQcYIGVj8K/0017v/9aAF4eYSiWFO6emGda1xiY0ltF3OhQBC5B0l6Gt1kDjmlUI=</c2pa:manifest></metadata></svg></figure></p>
+<p>Now B looks after one hour (2), C looks after one hour (3), and <strong>A looks after the other ten</strong>. A gets most of the users and most of the traffic, while B and C sit almost idle.</p>
+<hr>
+<h2>8. The fix: give each server several spots (virtual nodes)</h2>
+<p>Instead of one spot per server, give each server <strong>several spots</strong>. We hash <code>&quot;A-1&quot;</code>, <code>&quot;A-2&quot;</code>, <code>&quot;A-3&quot;</code> and so on, and put a sticker for A at each result. These extra spots are called <strong>virtual nodes</strong>. A is still one machine; it just appears several times on the clock.</p>
+<p><figure class="img" role="img" aria-label="Each server gets three spots"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 520" font-family="'Source Sans 3', 'Guide Symbols', sans-serif">
+<rect width="520" height="520" fill="#ffffff"/>
+<text x="260" y="34" text-anchor="middle" font-size="22" font-weight="700" fill="#14161c">Each server gets 3 spots: 4 hours each</text>
+<path d="M216.0,105.8 A170,170 0 0 1 304.0,105.8" stroke="#1fb89a" stroke-width="16" fill="none" opacity="0.35"/>
+<path d="M304.0,105.8 A170,170 0 0 1 380.2,149.8" stroke="#1fb89a" stroke-width="16" fill="none" opacity="0.35"/>
+<path d="M380.2,149.8 A170,170 0 0 1 424.2,226.0" stroke="#563bfe" stroke-width="16" fill="none" opacity="0.35"/>
+<path d="M424.2,226.0 A170,170 0 0 1 424.2,314.0" stroke="#e0a100" stroke-width="16" fill="none" opacity="0.35"/>
+<path d="M424.2,314.0 A170,170 0 0 1 380.2,390.2" stroke="#1fb89a" stroke-width="16" fill="none" opacity="0.35"/>
+<path d="M380.2,390.2 A170,170 0 0 1 304.0,434.2" stroke="#563bfe" stroke-width="16" fill="none" opacity="0.35"/>
+<path d="M304.0,434.2 A170,170 0 0 1 216.0,434.2" stroke="#563bfe" stroke-width="16" fill="none" opacity="0.35"/>
+<path d="M216.0,434.2 A170,170 0 0 1 139.8,390.2" stroke="#e0a100" stroke-width="16" fill="none" opacity="0.35"/>
+<path d="M139.8,390.2 A170,170 0 0 1 95.8,314.0" stroke="#1fb89a" stroke-width="16" fill="none" opacity="0.35"/>
+<path d="M95.8,314.0 A170,170 0 0 1 95.8,226.0" stroke="#563bfe" stroke-width="16" fill="none" opacity="0.35"/>
+<path d="M95.8,226.0 A170,170 0 0 1 139.8,149.8" stroke="#e0a100" stroke-width="16" fill="none" opacity="0.35"/>
+<path d="M139.8,149.8 A170,170 0 0 1 216.0,105.8" stroke="#e0a100" stroke-width="16" fill="none" opacity="0.35"/>
+<circle cx="260" cy="270" r="170" fill="none" stroke="#9aa3b2" stroke-width="2"/>
+<text x="260.0" y="140.0" text-anchor="middle" font-size="17" fill="#6b7280">0</text>
+<text x="328.0" y="158.2" text-anchor="middle" font-size="17" fill="#6b7280">1</text>
+<text x="377.8" y="208.0" text-anchor="middle" font-size="17" fill="#6b7280">2</text>
+<text x="396.0" y="276.0" text-anchor="middle" font-size="17" fill="#6b7280">3</text>
+<text x="377.8" y="344.0" text-anchor="middle" font-size="17" fill="#6b7280">4</text>
+<text x="328.0" y="393.8" text-anchor="middle" font-size="17" fill="#6b7280">5</text>
+<text x="260.0" y="412.0" text-anchor="middle" font-size="17" fill="#6b7280">6</text>
+<text x="192.0" y="393.8" text-anchor="middle" font-size="17" fill="#6b7280">7</text>
+<text x="142.2" y="344.0" text-anchor="middle" font-size="17" fill="#6b7280">8</text>
+<text x="124.0" y="276.0" text-anchor="middle" font-size="17" fill="#6b7280">9</text>
+<text x="142.2" y="208.0" text-anchor="middle" font-size="17" fill="#6b7280">10</text>
+<text x="192.0" y="158.2" text-anchor="middle" font-size="17" fill="#6b7280">11</text>
+<text x="260" y="276" text-anchor="middle" font-size="16" fill="#6b7280">walk clockwise</text>
+<rect x="328.0" y="105.8" width="34" height="34" rx="6" fill="#1fb89a"/>
+<text x="345.0" y="129.8" text-anchor="middle" font-size="20" font-weight="700" fill="#fff">A</text>
+<rect x="390.2" y="338.0" width="34" height="34" rx="6" fill="#1fb89a"/>
+<text x="407.2" y="362.0" text-anchor="middle" font-size="20" font-weight="700" fill="#fff">A</text>
+<rect x="95.8" y="338.0" width="34" height="34" rx="6" fill="#1fb89a"/>
+<text x="112.8" y="362.0" text-anchor="middle" font-size="20" font-weight="700" fill="#fff">A</text>
+<rect x="390.2" y="168.0" width="34" height="34" rx="6" fill="#563bfe"/>
+<text x="407.2" y="192.0" text-anchor="middle" font-size="20" font-weight="700" fill="#fff">B</text>
+<rect x="243.0" y="423.0" width="34" height="34" rx="6" fill="#563bfe"/>
+<text x="260.0" y="447.0" text-anchor="middle" font-size="20" font-weight="700" fill="#fff">B</text>
+<rect x="73.0" y="253.0" width="34" height="34" rx="6" fill="#563bfe"/>
+<text x="90.0" y="277.0" text-anchor="middle" font-size="20" font-weight="700" fill="#fff">B</text>
+<rect x="413.0" y="253.0" width="34" height="34" rx="6" fill="#e0a100"/>
+<text x="430.0" y="277.0" text-anchor="middle" font-size="20" font-weight="700" fill="#fff">C</text>
+<rect x="158.0" y="400.2" width="34" height="34" rx="6" fill="#e0a100"/>
+<text x="175.0" y="424.2" text-anchor="middle" font-size="20" font-weight="700" fill="#fff">C</text>
+<rect x="158.0" y="105.8" width="34" height="34" rx="6" fill="#e0a100"/>
+<text x="175.0" y="129.8" text-anchor="middle" font-size="20" font-weight="700" fill="#fff">C</text>
+<metadata><c2pa:manifest>AAAWgmp1bWIAAAAeanVtZGMycGEAEQAQgAAAqgA4m3EDYzJwYQAAABZcanVtYgAAAEdqdW1kYzJtYQARABCAAACqADibcQN1cm46YzJwYToyYmI1NTk2NC1hNWI2LTQ1MjEtOTk3ZC1iZTRlNTNkZDM1YzYAAAADl2p1bWIAAAApanVtZGMyYXMAEQAQgAAAqgA4m3EDYzJwYS5hc3NlcnRpb25zAAAAALxqdW1iAAAARGp1bWRjYm9yABEAEIAAAKoAOJtxE2MycGEuaW5ncmVkaWVudC52MwAAAAAYYzJzaMZUQn7yr2k2KY2Yztn3WfgAAABwY2JvcqNpZGM6Zm9ybWF0bWltYWdlL3N2Zyt4bWxqaW5zdGFuY2VJRHgseG1wOmlpZDowYWYxZDU1MC03MmQ1LTRiOWYtODJjMy0xZmFhYjYwOTJlNzBscmVsYXRpb25zaGlwaHBhcmVudE9mAAAB4mp1bWIAAABBanVtZGNib3IAEQAQgAAAqgA4m3ETYzJwYS5hY3Rpb25zLnYyAAAAABhjMnNowqyGbeL1nOjgKM+rhHKWKgAAAZljYm9yomdhY3Rpb25zgqJmYWN0aW9ua2MycGEub3BlbmVkanBhcmFtZXRlcnOha2luZ3JlZGllbnRzgaJjdXJseC1zZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmluZ3JlZGllbnQudjNkaGFzaFggI+MpYFGy7THSuNoUOCs0g4BEb8WdvEX+NewOc0XSa6mkZmFjdGlvbngdY29tLmFudGhyb3BpYy5jbGF1ZGUucHJvdmlkZWRqcGFyYW1ldGVyc6F4H2NvbS5hbnRocm9waWMub3JpZ2luLWNvbmZpZGVuY2VndW5rbm93bmtkZXNjcmlwdGlvbnhmQ2xhdWRlIHByb3ZpZGVkIHRoaXMgZmlsZSBhdCB0aGUgcmVxdWVzdCBvZiBhIHVzZXIgYW5kIG1heSBoYXZlIGNyZWF0ZWQgb3IgbW9kaWZpZWQgdGhlIGZpbGUgY29udGVudHMubXNvZnR3YXJlQWdlbnShZG5hbWVmQ2xhdWRlcmFsbEFjdGlvbnNJbmNsdWRlZPUAAADIanVtYgAAAEBqdW1kY2JvcgARABCAAACqADibcRNjMnBhLmhhc2guZGF0YQAAAAAYYzJzaIaJm4dIcKquY7DHtTzvtAEAAACAY2JvcqVjYWxnZnNoYTI1NmNwYWRMAAAAAAAAAAAAAAAAZGhhc2hYILFKOKD9BKZqkuU620z680e/p3lQgB3TryUu4wNVANUDZG5hbWVuanVtYmYgbWFuaWZlc3RqZXhjbHVzaW9uc4GiZXN0YXJ0GRGbZmxlbmd0aBkeBAAAAj5qdW1iAAAAJ2p1bWRjMmNsABEAEIAAAKoAOJtxA2MycGEuY2xhaW0udjIAAAACD2Nib3KlY2FsZ2ZzaGEyNTZpc2lnbmF0dXJleE1zZWxmI2p1bWJmPS9jMnBhL3VybjpjMnBhOjJiYjU1OTY0LWE1YjYtNDUyMS05OTdkLWJlNGU1M2RkMzVjNi9jMnBhLnNpZ25hdHVyZWppbnN0YW5jZUlEeCx4bXA6aWlkOmY0MjFmZDg5LTRkYjktNDRlMC04YjdmLWYyYjdjZGEwMDA0N3JjcmVhdGVkX2Fzc2VydGlvbnODomN1cmx4LXNlbGYjanVtYmY9YzJwYS5hc3NlcnRpb25zL2MycGEuaW5ncmVkaWVudC52M2RoYXNoWCAj4ylgUbLtMdK42hQ4KzSDgERvxZ28Rf417A5zRdJrqaJjdXJseCpzZWxmI2p1bWJmPWMycGEuYXNzZXJ0aW9ucy9jMnBhLmFjdGlvbnMudjJkaGFzaFgg2/4rvOaqAZ4Am7jwugxGMdBBlFPe52xibnvM6f2EVLiiY3VybHgpc2VsZiNqdW1iZj1jMnBhLmFzc2VydGlvbnMvYzJwYS5oYXNoLmRhdGFkaGFzaFggyzlAkwUY+GwIjgLAPC+wfryZ1HqAJlrtaxlLNULMZRh0Y2xhaW1fZ2VuZXJhdG9yX2luZm+jZG5hbWVvQW50aHJvcGljIEZpbGVzZ3ZlcnNpb25lMS4wLjBrc3BlY1ZlcnNpb25lMi40LjAAABA4anVtYgAAAChqdW1kYzJjcwARABCAAACqADibcQNjMnBhLnNpZ25hdHVyZQAAABAIY2JvctKEWQISogEmGCFZAgowggIGMIIBjaADAgECAhRA5aAK7sI50L64g/oGQgU9Z1UTADAKBggqhkjOPQQDAzBJMRcwFQYDVQQKEw5BbnRocm9waWMsIFBCQzEuMCwGA1UEAxMlQW50aHJvcGljIENvbnRlbnQgQ3JlZGVudGlhbHMgUm9vdCBDQTAeFw0yNjA4MDcxODQzNTZaFw0yODA4MDYxOTQzNTZaMEQxFzAVBgNVBAoTDkFudGhyb3BpYywgUEJDMSkwJwYDVQQDEyBBbnRocm9waWMgQ2xhdWRlIENvbnRlbnQgU2lnbmluZzBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABJh6CmvLUBgFFNU0vUKlOVtE6djd17L5SuwX0LemFisBM3dkd/3cyjxFA3Qo5S46fX0/ihY0VZ7mfb9KF703t5OjWDBWMA4GA1UdDwEB/wQEAwIHgDAVBgNVHSUEDjAMBgorBgEEAYPoXgIBMAwGA1UdEwEB/wQCMAAwHwYDVR0jBBgwFoAUzlHiBIFOZFsj+OPEz5o+nMHXXMIwCgYIKoZIzj0EAwMDZwAwZAIwMXMdFJ4BetLLVY7ORuE9noqbbAZOZn/aArXyTwFAZfKrPzxF2vPoJNf1+UCdg1XGAjBwX1zd9WGqYkqmL5SFqw1QySjr1zJfpJM9+1rdDwSPLMOPOjKuiXjoU/pUUeG9RwmhY3BhZFkNngAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPZYQEZDg+L7QPGe7vO3koKje3VaNwqmfUTEnZ6TgrwNd5GEZXbIJrMEsLCS22yfRTcKuj2GNNfrCubnCsE1VvVYoKE=</c2pa:manifest></metadata></svg></figure></p>
+<p>With many small pieces, the luck evens out: here each server looks after four hours. <em>(This picture is tidier than real life. In practice the shares come out close to even, not exactly even, and more spots make them closer.)</em></p>
+<p>Two more nice effects:</p>
+<ul>
+<li><strong>Bigger servers can take more.</strong> Give a powerful server twice as many spots, and it gets about twice the users.</li>
+<li><strong>Failures spread out.</strong> When a server with many spots breaks, its users go to the <strong>different</strong> servers that sit after each of its spots, instead of all landing on one neighbour.</li>
+</ul>
+<hr>
+<h2>9. Where this is used in real life</h2>
+<ul>
+<li><strong>Caches</strong> spread across many machines, so adding a cache does not empty everything.</li>
+<li><strong>Databases that split data across machines</strong> (often called <em>sharding</em> or <em>partitioning</em>). Many of them also keep a <strong>copy</strong> of each item on the next one or two servers clockwise, so losing one server does not lose the data.</li>
+<li><strong>Load balancers</strong> that try to keep each user on the same server (&quot;sticky sessions&quot;, from Episode 01).</li>
+</ul>
+<h2>10. What it does not fix</h2>
+<ul>
+<li><strong>One super-popular user or item.</strong> If everyone asks for the same key (a &quot;hot key&quot;), it still sits on one server. The fix is something else: keep extra copies of that item, cache it closer to the app, or split it into several keys.</li>
+<li><strong>Moving data is not free.</strong> When a server joins, the items for its hours still need to be copied to it. The clock just keeps that move small.</li>
+</ul>
+<hr>
+<h2>11. Check yourself (interview style)</h2>
+<p>Try answering out loud before reading the answer.</p>
+<p><strong>1. Why not just use <code>hash mod N</code> to pick a server?</strong>
+Because when N changes, almost every key maps to a different server. The cache goes cold all at once and the database gets flooded. On a clock (a &quot;hash ring&quot;), only the keys next to the changed server move, about 1 out of N.</p>
+<p><strong>2. What are virtual nodes, and why do we need them?</strong>
+Each server gets several spots on the ring. This evens out the load, lets bigger servers take more, and spreads a failed server&#39;s users across several others.</p>
+<p><strong>3. Does consistent hashing solve hot keys?</strong>
+No. One very popular key still lands on one server. You need copies, a local cache, or splitting the key.</p>
+<hr>
+<h2>12. Optional: the idea in code</h2>
+<p>If you like reading code, here is a tiny version in Python. You can skip this section.</p>
+<pre><code class="language-python">import bisect, hashlib
+
+def to_number(text):
+    # turn text into a big number (our &quot;clock position&quot;)
+    return int(hashlib.md5(text.encode()).hexdigest(), 16)
+
+class Clock:
+    def __init__(self, spots_per_server=100):
+        self.spots_per_server = spots_per_server
+        self.positions = []   # all server spots, kept sorted
+        self.owner = {}       # spot -&gt; server name
+
+    def add_server(self, name):
+        for i in range(self.spots_per_server):
+            spot = to_number(f&quot;{name}-{i}&quot;)
+            bisect.insort(self.positions, spot)
+            self.owner[spot] = name
+
+    def server_for(self, key):
+        # find the first server spot at or after the key (&quot;walk clockwise&quot;)
+        i = bisect.bisect_left(self.positions, to_number(key))
+        if i == len(self.positions):
+            i = 0             # went past 12 o&#39;clock: start again from the top
+        return self.owner[self.positions[i]]
+
+clock = Clock()
+for name in [&quot;A&quot;, &quot;B&quot;, &quot;C&quot;]:
+    clock.add_server(name)
+print(clock.server_for(&quot;Bob&quot;))
+</code></pre>
+<p>When we tried it with 10,000 keys, adding a fourth server moved about <strong>3 keys in 10</strong> (close to the ideal 1 in 4), while the remainder rule moved about <strong>3 keys in 4</strong>.</p>
+<hr>
+<h2>13. One-minute recap</h2>
+<ol>
+<li>We need a rule that sends each key to the same server, even when servers change.</li>
+<li>The remainder rule (<code>hash mod N</code>) moves almost every key when N changes.</li>
+<li>Consistent hashing puts servers and keys on a clock; each key walks clockwise to the next server.</li>
+<li>Adding or removing a server only moves the keys next to it, about 1 out of N.</li>
+<li>Virtual nodes (several spots per server) even out the load. Hot keys still need their own fix.</li>
+</ol>
+<h2>Words used in this guide</h2>
+<table>
+<thead>
+<tr>
+<th>Word</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>Cache</td>
+<td>A fast store that keeps answers so we skip the slow database.</td>
+</tr>
+<tr>
+<td>Key</td>
+<td>The name we save and look up an item by (here, a user).</td>
+</tr>
+<tr>
+<td>Hash function</td>
+<td>A machine that turns text into a number; same text, same number.</td>
+</tr>
+<tr>
+<td>mod N</td>
+<td>The remainder after dividing by N.</td>
+</tr>
+<tr>
+<td>Cache miss</td>
+<td>Asking a cache for something it does not have.</td>
+</tr>
+<tr>
+<td>Hash ring</td>
+<td>The &quot;clock&quot;: hash values bent into a circle.</td>
+</tr>
+<tr>
+<td>Virtual node</td>
+<td>One of several spots a single server has on the ring.</td>
+</tr>
+<tr>
+<td>Hot key</td>
+<td>One key that gets far more traffic than the rest.</td>
+</tr>
+</tbody></table>
+<h2>Want to go deeper?</h2>
+<ul>
+<li>D. Karger et al., <em>Consistent Hashing and Random Trees</em> (1997), the paper that introduced the idea.</li>
+<li>G. DeCandia et al., <em>Dynamo: Amazon&#39;s Highly Available Key-value Store</em> (2007), the ring with virtual nodes and copies, used in production.</li>
+</ul>
+<hr>
+<p><em>UncodeDev · @uncodedev · Watch the animated version on the channel, and subscribe for the next episode.</em></p>
+
+</article>
+<p class="end"><a class="btn" href="consistent-hashing-guide.pdf" download>Download the PDF</a> <a class="btn ghost" href="../">More guides</a></p></main>
+<footer class="foot"><p>UncodeDev · The systems behind the code. · <a href="https://www.youtube.com/@uncodedev">YouTube @uncodedev</a></p><p class="small">No trackers, no cookies. Guides are free to read, download and share.</p></footer>
+</body>
+</html>

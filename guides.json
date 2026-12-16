@@ -1,0 +1,11 @@
+[
+  {
+    "ep": "ep02-consistent-hashing",
+    "no": "02",
+    "dir": "ep02",
+    "title": "Consistent Hashing",
+    "series": "System Design · Interview Prep",
+    "summary": "Consistent hashing explained with one picture, a clock: six users, three servers, numbers you can check by hand.",
+    "pdf": "consistent-hashing-guide.pdf"
+  }
+]
