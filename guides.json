@@ -1,14 +1,5 @@
 [
   {
-    "ep": "ep02-consistent-hashing",
-    "no": "02",
-    "dir": "ep02",
-    "title": "The Hashing Trick That Lets Big Systems Scale",
-    "series": "System Design · Interview Prep",
-    "summary": "Consistent hashing explained with one picture, a clock: six users, three servers, numbers you can check by hand.",
-    "pdf": "consistent-hashing-guide.pdf"
-  },
-  {
     "ep": "ep01-load-balancer",
     "no": "01",
     "dir": "ep01",
@@ -16,5 +7,14 @@
     "series": "System Design · Interview Prep",
     "summary": "Load balancers explained with one picture, a busy restaurant: round robin, least connections, health checks and more, with numbers you can check by hand.",
     "pdf": "load-balancer-guide.pdf"
+  },
+  {
+    "ep": "ep02-consistent-hashing",
+    "no": "02",
+    "dir": "ep02",
+    "title": "The Hashing Trick That Lets Big Systems Scale",
+    "series": "System Design · Interview Prep",
+    "summary": "Consistent hashing explained with one picture, a clock: six users, three servers, numbers you can check by hand.",
+    "pdf": "consistent-hashing-guide.pdf"
   }
 ]
