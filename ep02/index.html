@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Consistent Hashing · UncodeDev guide</title>
+<title>The Hashing Trick That Lets Big Systems Scale · UncodeDev guide</title>
 <meta name="description" content="Consistent hashing explained with one picture, a clock: six users, three servers, numbers you can check by hand.">
 <meta name="theme-color" content="#070b10">
 <link rel="icon" href="../assets/mark.png" type="image/png">
@@ -15,8 +15,8 @@
 <main><p class="crumb"><a href="../">‹ All guides</a></p>
 <div class="bar"><p class="eyebrow">Episode 02 · System Design · Interview Prep</p><a class="btn" href="consistent-hashing-guide.pdf" download>Download PDF</a></div>
 <article class="paper">
-<h1>Consistent Hashing for Beginners</h1>
-<p><em>UncodeDev · Episode 02 companion notes · The systems behind the code</em></p>
+<h1>The Hashing Trick That Lets Big Systems Scale</h1>
+<p><em>A beginner&#39;s guide to consistent hashing · UncodeDev Episode 02 companion notes</em></p>
 <p>You do not need any system design background for this. If you have written some code and used a website, you are ready. We will use one simple picture the whole way: <strong>a clock</strong>.</p>
 <hr>
 <h2>1. The setup: a website with three caches</h2>
@@ -442,41 +442,7 @@ Each server gets several spots on the ring. This evens out the load, lets bigger
 <p><strong>3. Does consistent hashing solve hot keys?</strong>
 No. One very popular key still lands on one server. You need copies, a local cache, or splitting the key.</p>
 <hr>
-<h2>12. Optional: the idea in code</h2>
-<p>If you like reading code, here is a tiny version in Python. You can skip this section.</p>
-<pre><code class="language-python">import bisect, hashlib
-
-def to_number(text):
-    # turn text into a big number (our &quot;clock position&quot;)
-    return int(hashlib.md5(text.encode()).hexdigest(), 16)
-
-class Clock:
-    def __init__(self, spots_per_server=100):
-        self.spots_per_server = spots_per_server
-        self.positions = []   # all server spots, kept sorted
-        self.owner = {}       # spot -&gt; server name
-
-    def add_server(self, name):
-        for i in range(self.spots_per_server):
-            spot = to_number(f&quot;{name}-{i}&quot;)
-            bisect.insort(self.positions, spot)
-            self.owner[spot] = name
-
-    def server_for(self, key):
-        # find the first server spot at or after the key (&quot;walk clockwise&quot;)
-        i = bisect.bisect_left(self.positions, to_number(key))
-        if i == len(self.positions):
-            i = 0             # went past 12 o&#39;clock: start again from the top
-        return self.owner[self.positions[i]]
-
-clock = Clock()
-for name in [&quot;A&quot;, &quot;B&quot;, &quot;C&quot;]:
-    clock.add_server(name)
-print(clock.server_for(&quot;Bob&quot;))
-</code></pre>
-<p>When we tried it with 10,000 keys, adding a fourth server moved about <strong>3 keys in 10</strong> (close to the ideal 1 in 4), while the remainder rule moved about <strong>3 keys in 4</strong>.</p>
-<hr>
-<h2>13. One-minute recap</h2>
+<h2>12. One-minute recap</h2>
 <ol>
 <li>We need a rule that sends each key to the same server, even when servers change.</li>
 <li>The remainder rule (<code>hash mod N</code>) moves almost every key when N changes.</li>
