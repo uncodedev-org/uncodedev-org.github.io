@@ -16,5 +16,14 @@
     "series": "System Design · Interview Prep",
     "summary": "Consistent hashing explained with one picture, a clock: six users, three servers, numbers you can check by hand.",
     "pdf": "consistent-hashing-guide.pdf"
+  },
+  {
+    "ep": "ep03-caching",
+    "no": "03",
+    "dir": "ep03",
+    "title": "The Speed Trick Every Big App Uses (and Its Catch)",
+    "series": "System Design · Interview Prep",
+    "summary": "Caching explained with one picture: an app, a cache and a database, one shoe, and a price that changes from $40 to $35.",
+    "pdf": "caching-guide.pdf"
   }
 ]
