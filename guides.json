@@ -25,5 +25,23 @@
     "series": "System Design · Interview Prep",
     "summary": "Caching explained with one picture: an app, a cache and a database, one shoe, and a price that changes from $40 to $35.",
     "pdf": "caching-guide.pdf"
+  },
+  {
+    "ep": "ep04-database-replication",
+    "no": "04",
+    "dir": "ep04",
+    "title": "What Happens When Your Database Dies?",
+    "series": "System Design · Interview Prep",
+    "summary": "Database replication explained with one class notebook: Maya writes, Leo and Sam copy every line, and order 10 goes missing.",
+    "pdf": "database-replication-guide.pdf"
+  },
+  {
+    "ep": "ep05-database-sharding",
+    "no": "05",
+    "dir": "ep05",
+    "title": "Your Database Is Full. Now What?",
+    "series": "System Design · Interview Prep",
+    "summary": "Database sharding explained with a shop's receipt drawers: one full drawer becomes three, and the rule for splitting decides which one gets busy.",
+    "pdf": "database-sharding-guide.pdf"
   }
 ]
